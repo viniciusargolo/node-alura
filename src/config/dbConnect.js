@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 async function conectaNaDatabase() {
-  await mongoose.connect("mongodb+srv://admin:q2pAMOYgabbyNiPv@cluster0.zpkg8oz.mongodb.net/livraria?appName=Cluster0");
+  await mongoose.connect(process.env.MONGO_URI);
   return mongoose.connection;
 }
 

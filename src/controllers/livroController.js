@@ -1,6 +1,7 @@
 import { livro } from "../models/index.js";
 import { autor } from "../models/index.js";
 import NaoEncontrado from "../erros/NaoEncontrado.js";
+import RequisicaoIncorreta from "../erros/RequisicaoIncorreta.js";
 
 class LivroController {
 
@@ -21,10 +22,29 @@ class LivroController {
 
   static async listarLivros(req, res, next) {
     try {
-      const livroResultado = await livro.find()
-        .populate("autor")
-        .exec();
-      res.status(200).json({ message: "Lista de livros", livroResultado });
+      let { limite = 5, pagina = 1, ordenacao = "_id:-1" } = req.query;
+
+      let [campoOrdenacao, ordem] = ordenacao.split(":");
+
+      limite = parseInt(limite);
+      pagina = parseInt(pagina);
+      ordem = parseInt(ordem);
+
+
+      if (limite > 0 && pagina > 0) {
+
+        
+        const livroResultado = await livro.find()
+          .sort({ [campoOrdenacao]: ordem })
+          .skip((pagina - 1) * limite)
+          .limit(limite)
+          .populate("autor")
+          .exec();
+        
+        res.status(200).json({ message: "Lista de livros", livroResultado });
+      } else {
+        next(new RequisicaoIncorreta("Os parâmetros de limite e página devem ser números positivos."));
+      }
     } 
     catch (error) {
       next(error);

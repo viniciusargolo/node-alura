@@ -1,6 +1,5 @@
 import { livro } from "../models/index.js";
 import { autor } from "../models/index.js";
-import RequisicaoIncorreta from "../erros/RequisicaoIncorreta.js";
 import NaoEncontrado from "../erros/NaoEncontrado.js";
 
 class LivroController {
@@ -32,15 +31,19 @@ class LivroController {
     }
   } 
 
-  static async listarLivrosPorEditora(req, res, next) {
-    const editora = req.query.editora;
+  static async listarLivrosPorFiltro(req, res, next) {
     try {
-      if (editora) {
-        const listaLivrosPorEditora = await livro.find({ editora });
-        res.status(200).json({ message: `Lista de livros da editora ${editora}`, listaLivrosPorEditora});
-      }
-      else {
-        next(new RequisicaoIncorreta("O parâmetro 'editora' é obrigatório para esta busca."));
+
+      const busca = await processaBusca(req.query);
+
+      if (busca !== null) {
+        const lista = await livro
+          .find(busca)
+          .populate("autor");
+          
+        res.status(200).send(lista);
+      } else {
+        res.status(200).send([]);
       }
     } 
     catch (error) {
@@ -109,6 +112,38 @@ class LivroController {
       next(error);
     }
   }
+}
+
+async function processaBusca(parametros) {
+  const { editora, titulo, minPreco, maxPreco, minPaginas, maxPaginas, nomeAutor } = parametros;
+    
+  let busca = {};
+
+  if (editora) busca.editora = editora;
+  if (titulo) busca.titulo = { $regex: titulo, $options: "i" };
+  if (minPaginas) busca.paginas = { ...busca.paginas, $gte: minPaginas };
+  if (maxPaginas) busca.paginas = { ...busca.paginas, $lte: maxPaginas };
+  if (minPreco) busca.preco = { ...busca.preco, $gte: minPreco };
+  if (maxPreco) busca.preco = { ...busca.preco, $lte: maxPreco };
+  
+  if(nomeAutor) {
+    const autorEncontrado = await autor.findOne({ nome: { $regex: nomeAutor, $options: "i" } });
+    
+    if (autorEncontrado !== null) {
+      busca.autor = autorEncontrado._id;
+    } else {
+      busca = null;
+    }
+  }
+
+  // outra forma de filtrar pelo minPaginas ou maxPaginas seria:
+  // if (minPaginas || maxPaginas) {
+  //   busca.paginas = {};
+  //   if (minPaginas) busca.paginas.$gte = minPaginas;
+  //   if (maxPaginas) busca.paginas.$lte = maxPaginas;
+  // }
+
+  return busca;
 }
 
 export default LivroController;
